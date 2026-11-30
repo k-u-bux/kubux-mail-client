@@ -128,8 +128,8 @@ class DraftsManager(QMainWindow):
             open_action.triggered.connect( self.open_selected_items )
             delete_action.triggered.connect( self.delete_selected_items )
         else:
-            open_action.triggered.connect( lambda r=row: self.open_row( r ) )
-            delete_action.triggered.connect( lambda r=row: self.delete_row( r ) )
+            open_action.triggered.connect( lambda r=row: self.open_row( row ) )
+            delete_action.triggered.connect( lambda r=row: self.delete_row( row ) )
         
         # Add actions to menu in the preferred order
         context_menu.addAction(open_action)
