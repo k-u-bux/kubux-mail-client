@@ -159,12 +159,13 @@ class Config:
             # Before the subscribers run: their refresh reads the new palette.
             from common import apply_color_scheme
             apply_color_scheme()
-        # Notify all subscribers
+        # Notify all subscribers.  A failing refresh is logged and the next
+        # window still gets its turn.
         for cb in Config._callbacks:
             try:
                 cb()
             except Exception:
-                pass
+                logging.exception(f"Config refresh failed in {getattr(cb, '__qualname__', cb)}")
 
     def load_config(self):
         # Default configuration
