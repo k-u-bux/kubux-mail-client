@@ -15,7 +15,7 @@ import html
 import re
 from pathlib import Path
 from PySide6.QtCore import Qt, QSize, QUrl, QRegularExpression, QDate
-from PySide6.QtGui import QFont, QKeySequence, QAction, QTextCursor, QTextCharFormat, QColor, QDesktopServices
+from PySide6.QtGui import QFont, QKeySequence, QAction, QTextCursor, QTextCharFormat, QDesktopServices, QPalette
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QTextBrowser, QTextEdit, QHBoxLayout,
     QPushButton, QListWidget, QSplitter, QMessageBox, QMenu, QGroupBox,
@@ -38,7 +38,7 @@ import secrets
 from config import config, Config
 from common import (display_error, html_to_plain_text, get_db_path, get_run_method,
                     show_window, run_gui_app, tag_dialog, decision_dialog,
-                    message_box, ask_text, setup_logging)
+                    message_box, ask_text, setup_logging, dimmed_button_style)
 from watcher import DirectoryEventHandler
 from header_widget import MailHeaderWidget
 
@@ -201,18 +201,15 @@ class MailViewer(QMainWindow):
 
     def render_html_button ( self ):
         self.toggle_html_button.setFont(config.get_interface_font())
+        # Dimmed when the other rendering is not available; otherwise the
+        # palette's normal button text (empty style sheet).
         if self.shows_html:
             self.toggle_html_button.setText("Text")
-            if not self.has_text_body:
-                self.toggle_html_button.setStyleSheet("QPushButton { color: gray; }")
-            else:
-                self.toggle_html_button.setStyleSheet("QPushButton { color: black; }")
+            available = self.has_text_body
         else:
             self.toggle_html_button.setText("Html")
-            if not self.has_html_body:
-                self.toggle_html_button.setStyleSheet("QPushButton { color: gray; }")
-            else:
-                self.toggle_html_button.setStyleSheet("QPushButton { color: black; }")
+            available = self.has_html_body
+        self.toggle_html_button.setStyleSheet("" if available else dimmed_button_style())
 
     def toggle_force_html ( self ):
         self.force_html = not self.force_html
@@ -417,6 +414,7 @@ class MailViewer(QMainWindow):
         self.mail_content.setFont(config.get_text_font())
         self.mail_content.setReadOnly(True)
         self.mail_content.setOpenLinks(False) 
+        self._apply_mail_colors()
         if has_body:
             mail_container_layout.addWidget(self.mail_content, 1)
         else:
@@ -472,12 +470,7 @@ class MailViewer(QMainWindow):
             self.attachments_list.setMaximumHeight(200)
             self.attachments_list.setSelectionMode(QAbstractItemView.NoSelection)
             self.attachments_list.setMouseTracking(True)
-            self.attachments_list.setStyleSheet("""
-                QListWidget::item:hover {
-                    background-color: #418be6; /* Your preferred blue */
-                    color: white;
-                }
-            """)
+            self._apply_attachments_style()
             self.splitter.addWidget(self.attachments_list)
             
             # Set context menu policy for the attachments list
@@ -528,6 +521,30 @@ class MailViewer(QMainWindow):
                 self.addAction(action)
 
    
+    def _apply_mail_colors(self):
+        """The mail pane's paper and ink: [colors] mail_base / mail_text when
+        set, else the palette's input-field colors.  Re-run on config changes,
+        because setPalette keeps a copy."""
+        palette = QApplication.palette()
+        base = config.get_color("mail_base")
+        if base is not None:
+            palette.setColor(QPalette.ColorRole.Base, base)
+        text = config.get_color("mail_text")
+        if text is not None:
+            palette.setColor(QPalette.ColorRole.Text, text)
+        self.mail_content.setPalette(palette)
+
+    def _apply_attachments_style(self):
+        """Hovered attachment in the selection colors.  The palette()
+        references are resolved when the sheet is set, so this is re-run on
+        config changes."""
+        self.attachments_list.setStyleSheet("""
+            QListWidget::item:hover {
+                background-color: palette(highlight);
+                color: palette(highlighted-text);
+            }
+        """)
+
     def display_message(self):
         if not self.message:
             return
@@ -598,7 +615,8 @@ class MailViewer(QMainWindow):
 
         # Create a base format for highlighting URLs (no AnchorHref yet)
         base_url_format = QTextCharFormat()
-        base_url_format.setForeground(QColor("#0000FF"))  # Blue color for links
+        base_url_format.setForeground(
+            self.mail_content.palette().color(QPalette.ColorRole.Link))
         base_url_format.setUnderlineStyle(QTextCharFormat.SingleUnderline)
         base_url_format.setAnchor(True)
         base_url_format.setToolTip("Click to open link")
@@ -836,7 +854,7 @@ class MailViewer(QMainWindow):
             tag_button = QPushButton(tag)
             tag_button.setFont(config.get_interface_font())
             if not is_attached:
-                tag_button.setStyleSheet("QPushButton { color: gray; }")
+                tag_button.setStyleSheet(dimmed_button_style())
 
             # Connect the button click to the toggle function
             tag_button.clicked.connect(lambda checked, t=tag: self.toggle_tag(t))
@@ -1292,7 +1310,7 @@ class MailViewer(QMainWindow):
         menu.exec(self.mail_content.mapToGlobal(pos))
         
     def _on_config_changed(self):
-        """Reapply fonts and relayout after config changes."""
+        """Reapply fonts, colors and relayout after config changes."""
         central_widget = self.centralWidget()
         if central_widget:
             central_widget.setFont(config.get_interface_font())
@@ -1308,8 +1326,14 @@ class MailViewer(QMainWindow):
         self.delete_button.setFont(config.get_interface_font())
         self.quit_button.setFont(config.get_interface_font())
         self.mail_content.setFont(config.get_text_font())
+        self._apply_mail_colors()
+        if not self.shows_html:
+            # Recolor the links found in plain text (same text, same spans).
+            self.highlight_urls_in_plain_text()
+        self.render_html_button()  # dimmed or not, from the current palette
         if hasattr(self, 'attachments_list') and self.attachments_list:
             self.attachments_list.setFont(config.get_attachment_font())
+            self._apply_attachments_style()
         for card in getattr(self, 'invite_cards', []):
             card.setFont(config.get_text_font())
         for button in getattr(self, 'calendar_buttons', []):

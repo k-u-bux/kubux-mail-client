@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
     QCompleter
 )
 from PySide6.QtGui import (
-    QFont, QColor, QPainter, QTextCursor, QTextCharFormat,
+    QFont, QPainter, QTextCursor, QTextCharFormat,
     QTextDocument, QPalette, QKeySequence, QShortcut, QDropEvent,
     QSyntaxHighlighter
 )
@@ -51,14 +51,15 @@ def sanitize_email_list(address_text):
 
 
 class AddressHighlighter(QSyntaxHighlighter):
-    """Highlights malformed email addresses in dark red."""
-
-    def __init__(self, document):
-        super().__init__(document)
-        self.invalid_format = QTextCharFormat()
-        self.invalid_format.setForeground(QColor("darkred"))
+    """Highlights malformed email addresses in the [colors] invalid_address
+    color (dark red by default)."""
 
     def highlightBlock(self, text):
+        # Read the color on every pass, so a config reload takes effect on
+        # the next rehighlight().
+        invalid_format = QTextCharFormat()
+        invalid_format.setForeground(config.get_color("invalid_address"))
+
         # Find the addresses.  A comma inside a quoted display name does not
         # separate; a semicolon does, as it does for the sanitizer, which is
         # why it is mapped to a comma first (same length, so the spans still
@@ -76,7 +77,7 @@ class AddressHighlighter(QSyntaxHighlighter):
             # Only validate segments that actually look like addresses.
             if '@' in segment or '<' in segment:
                 if not self.is_valid_address(segment):
-                    self.setFormat(start, end - start, self.invalid_format)
+                    self.setFormat(start, end - start, invalid_format)
 
     @staticmethod
     def is_valid_address(segment):
@@ -131,9 +132,7 @@ class AddressAwareTextEdit(QTextEdit):
         
         # Apply different background for read-only fields
         if read_only:
-            palette = self.palette()
-            palette.setColor(QPalette.Base, palette.color(QPalette.Window))
-            self.setPalette(palette)
+            self.apply_read_only_palette()
             return  # Skip autocomplete setup for read-only fields
         
         # Set up autocomplete functionality
@@ -143,6 +142,14 @@ class AddressAwareTextEdit(QTextEdit):
         if validate_addresses:
             self.highlighter = AddressHighlighter(self.document())
         
+    def apply_read_only_palette(self):
+        """Give a read-only field the window background instead of the
+        input-field one.  The colors come from the application palette, so
+        this runs again when the color scheme changes."""
+        palette = QApplication.palette()
+        palette.setColor(QPalette.Base, palette.color(QPalette.Window))
+        self.setPalette(palette)
+
     def setup_autocomplete(self):
         """Set up autocomplete for email addresses"""
         # Create completer
@@ -644,6 +651,17 @@ class MailHeaderEditableWidget(QScrollArea):
         self.message_id_loc = None
         if message and message.get('Message-ID'):
             self.message_id_loc, _ = message.get('Message-ID').split('@', 1)
+
+    def update_colors(self):
+        """Re-apply the colors after a config change: the read-only labels
+        keep a copy of the palette, and the address highlighters color the
+        text only when they run."""
+        for label in self.labels.values():
+            label.apply_read_only_palette()
+        for editor in self.editors.values():
+            highlighter = getattr(editor, "highlighter", None)
+            if highlighter is not None:
+                highlighter.rehighlight()
 
     def _getWidthBold(self, text):
         doc = QTextDocument()

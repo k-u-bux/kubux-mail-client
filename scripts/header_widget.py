@@ -6,7 +6,8 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QStyle
 )
 from PySide6.QtGui import (
-    QFont, QColor, QPainter, QTextDocument, QTextCursor, QTextCharFormat, QMouseEvent, QClipboard
+    QFont, QPainter, QTextDocument, QTextCursor, QTextCharFormat, QMouseEvent, QClipboard,
+    QPalette
 )
 from PySide6.QtCore import (
     Qt, QRect, QMargins, QPoint, QEvent, QSize
@@ -148,8 +149,10 @@ class TextSelectableDelegate(QStyledItemDelegate):
             start, end = min(selection[0], selection[1]), max(selection[0], selection[1])
             cursor.setPosition(start)
             cursor.setPosition(end, QTextCursor.KeepAnchor)
+            palette = QApplication.palette()
             char_format = QTextCharFormat()
-            char_format.setBackground(QColor(180, 200, 255))  # Light blue
+            char_format.setBackground(palette.color(QPalette.ColorRole.Highlight))
+            char_format.setForeground(palette.color(QPalette.ColorRole.HighlightedText))
             cursor.setCharFormat(char_format)
 
     def start_text_selection(self, index, pos):
@@ -234,17 +237,23 @@ class AddressDelegate(TextSelectableDelegate):
 
         cursor = QTextCursor(doc)
 
-        # Apply email address highlighting (yellow)
+        # Apply email address highlighting ([colors] address_selected,
+        # address_selected_text; unset text keeps the palette's text color)
+        selected_background = self.config.get_color("address_selected")
+        selected_text = self.config.get_color("address_selected_text")
         for address in addresses_to_highlight:
             for match in re.finditer(re.escape(address), text):
                 cursor.setPosition(match.start())
                 cursor.setPosition(match.end(), QTextCursor.KeepAnchor)
 
                 char_format = QTextCharFormat()
-                char_format.setBackground(QColor("yellow"))
+                if selected_background is not None:
+                    char_format.setBackground(selected_background)
+                if selected_text is not None:
+                    char_format.setForeground(selected_text)
                 cursor.setCharFormat(char_format)
 
-        # Apply text selection highlighting (light blue, on top)
+        # Apply text selection highlighting (palette highlight, on top)
         self._apply_selection_highlight(doc, index)
 
         painter.save()

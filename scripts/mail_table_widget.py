@@ -146,11 +146,8 @@ class MailTableWidget(QTableWidget):
         
         # Styling
         self.horizontalHeader().setHighlightSections(False)
-        self.setStyleSheet(f"""
-            QTableWidget {{ selection-background-color: rgb(100, 149, 237); color: palette(text); outline: none; }}
-            QTableWidget::item {{ padding-left: {config.get_padding()}px; padding-right: {config.get_padding()}px; }}
-        """)
-        
+        self._apply_style_sheet()
+
         # Enable hover tracking
         self.setMouseTracking(True)
         self.viewport().installEventFilter(self)
@@ -235,11 +232,12 @@ class MailTableWidget(QTableWidget):
         return super().eventFilter(obj, event)
     
     def _apply_hover_highlight(self, row):
-        """Apply light blue background to all cells in the row."""
+        """Tint all cells in the row with a faint version of the selection color."""
         if row < 0 or row >= self.rowCount():
             return
-        
-        hover_color = QColor(100, 149, 237, 50)
+
+        hover_color = self.palette().color(QPalette.ColorRole.Highlight)
+        hover_color.setAlpha(50)
         
         for col in range(self.columnCount()):
             item = self.item(row, col)
@@ -288,8 +286,18 @@ class MailTableWidget(QTableWidget):
         if self.viewport() is not None:
             self.viewport().update()
 
+    def _apply_style_sheet(self):
+        """Padding from config; colors from the palette.  A style sheet's
+        palette() references are resolved when it is set, so this runs again
+        on config changes (update_font)."""
+        self.setStyleSheet(f"""
+            QTableWidget {{ selection-background-color: palette(highlight); color: palette(text); outline: none; }}
+            QTableWidget::item {{ padding-left: {config.get_padding()}px; padding-right: {config.get_padding()}px; }}
+        """)
+
     def update_font(self):
-        """Reapply font from config (called on config changes)."""
+        """Reapply font and colors from config (called on config changes)."""
+        self._apply_style_sheet()
         self.setFont(config.get_text_font())
         self.horizontalHeader().setFont(config.get_text_font())
         self.horizontalHeader().setHighlightSections(False)

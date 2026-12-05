@@ -1,7 +1,7 @@
 import toml
 from pathlib import Path
 import os
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QColor, QPalette
 from typing import Dict, Any, Optional
 from email.utils import getaddresses
 import subprocess
@@ -19,6 +19,63 @@ def get_pixel_ratio():
     helper_path = os.path.join(os.path.dirname(__file__), "config-helper-get-pixel-ratio")
     pixel_ratio = float( subprocess.check_output([ helper_path ]).decode("utf-8").strip() )
     return pixel_ratio
+
+# --- [colors] section ---------------------------------------------------------
+#
+# Palette keys.  None is set by default: then the desktop's palette stays
+# untouched.  Once any is set, common.apply_color_scheme() puts the configured
+# roles on top of the desktop's palette.
+#
+# Each key maps to (role, also_disabled).  Background-like roles apply to the
+# disabled color group as well; text-like roles do not, so disabled text keeps
+# the desktop's dimmed look unless `disabled_text` is set.
+PALETTE_ROLES = {
+    "window":           (QPalette.ColorRole.Window,          True),
+    "window_text":      (QPalette.ColorRole.WindowText,      False),
+    "base":             (QPalette.ColorRole.Base,            True),
+    "text":             (QPalette.ColorRole.Text,            False),
+    "button":           (QPalette.ColorRole.Button,          True),
+    "button_text":      (QPalette.ColorRole.ButtonText,      False),
+    "highlight":        (QPalette.ColorRole.Highlight,       True),
+    "highlighted_text": (QPalette.ColorRole.HighlightedText, False),
+    "link":             (QPalette.ColorRole.Link,            False),
+    "tooltip_base":     (QPalette.ColorRole.ToolTipBase,     True),
+    "tooltip_text":     (QPalette.ColorRole.ToolTipText,     False),
+    "placeholder_text": (QPalette.ColorRole.PlaceholderText, False),
+}
+# Text of disabled widgets (window text, text and button text of the disabled
+# group); also the dimmed text of unavailable buttons and unattached tags.
+DISABLED_TEXT_KEY = "disabled_text"
+
+# Colors for things that have no palette role.
+APP_COLOR_KEYS = {
+    "address_selected",       # background of a right-clicked address (viewer headers)
+    "address_selected_text",  # its text; unset: the palette's text color
+    "invalid_address",        # text of a malformed address (editor headers)
+    "mail_base",              # background of the mail body pane; unset: palette base
+    "mail_text",              # text of the mail body pane; unset: palette text
+}
+
+def parse_colors(section):
+    """Validate a [colors] table and turn its values into QColors.
+
+    Values are anything QColor understands: "#rrggbb", "#aarrggbb", SVG
+    names such as "darkred".  An unknown key or an invalid value raises
+    ValueError: a typo must not silently fall back to the desktop color.
+    """
+    if not isinstance(section, dict):
+        raise ValueError("[colors] must be a table")
+    known = set(PALETTE_ROLES) | {DISABLED_TEXT_KEY} | APP_COLOR_KEYS
+    colors = {}
+    for key, value in section.items():
+        if key not in known:
+            raise ValueError(f"[colors]: unknown key '{key}'; known keys: {', '.join(sorted(known))}")
+        color = QColor(value) if isinstance(value, str) else QColor()
+        if not color.isValid():
+            raise ValueError(f"[colors]: '{key}' = {value!r} is not a color")
+        colors[key] = color
+    return colors
+
 
 class Config:
     _callbacks = []
@@ -43,6 +100,7 @@ class Config:
         self.text_font = self.get_font('text')
         self.popup_font = self.get_font('popup')
         self.attachment_font = self.get_font('attachment')
+        self.colors = parse_colors(self.data.get("colors", {}))
 
         self.dir_watcher = DirectoryEventHandler( self.reload_config )
         self.dir_watcher.watch( self.config_dir )
@@ -56,6 +114,7 @@ class Config:
             new_text = self.get_font('text')
             new_popup = self.get_font('popup')
             new_attachment = self.get_font('attachment')
+            new_colors = parse_colors(new_data.get("colors", {}))
         except toml.TomlDecodeError as e:
             # e.doc is the full document, e.pos is the character offset.
             # Extract the offending line for context (position may be imprecise).
@@ -87,12 +146,16 @@ class Config:
         self.text_font = new_text
         self.popup_font = new_popup
         self.attachment_font = new_attachment
+        self.colors = new_colors
         # Update QToolTip font so config changes take effect immediately (no restart)
         from PySide6.QtWidgets import QApplication, QToolTip
         QToolTip.setFont(self.popup_font)
         app = QApplication.instance()
         if app:
             app.setFont(self.popup_font, "QToolTip")
+            # Before the subscribers run: their refresh reads the new palette.
+            from common import apply_color_scheme
+            apply_color_scheme()
         # Notify all subscribers
         for cb in Config._callbacks:
             try:
@@ -174,6 +237,12 @@ class Config:
             },
             "viewing": {
                 "remote_content": "ondemand"
+            },
+            # Only the colors without a palette role have defaults; palette
+            # keys stay unset so the desktop's palette applies (see PALETTE_ROLES).
+            "colors": {
+                "address_selected": "yellow",
+                "invalid_address": "darkred"
             }
         }
 
@@ -293,6 +362,17 @@ class Config:
 
     def get_remote_content_mode(self):
         return self.data.get("viewing", {}).get("remote_content", "ondemand")
+
+    def get_color(self, name):
+        """A configured [colors] value as a fresh QColor, or None when unset."""
+        color = self.colors.get(name)
+        return QColor(color) if color is not None else None
+
+    def get_palette_colors(self):
+        """The configured palette keys (PALETTE_ROLES and disabled_text) as
+        {key: QColor}; empty when no color scheme is configured."""
+        return {key: QColor(color) for key, color in self.colors.items()
+                if key in PALETTE_ROLES or key == DISABLED_TEXT_KEY}
 
     def is_me(self, address_string_list) -> bool:
         from_addresses = getaddresses(address_string_list)

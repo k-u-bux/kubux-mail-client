@@ -31,7 +31,7 @@ import base64
 import re
 from email.header import Header
 
-from config import config
+from config import config, Config
 from common import display_error, show_window, run_gui_app, setup_logging
 from header_widget_editable import MailHeaderEditableWidget
 
@@ -160,6 +160,7 @@ class MailEditor(QMainWindow):
         # Create header widget
         self.headers_widget = MailHeaderEditableWidget(central_widget, config, self.draft_message)
         self._update_more_headers_button()
+        Config.register_callback(self._on_config_changed)
         # main_layout.addWidget(self.headers_widget)
         
         # Populate the "From" field with available identities
@@ -312,6 +313,16 @@ class MailEditor(QMainWindow):
         """Toggle visibility of additional header fields."""
         self.headers_widget.toggle_more_headers()
         self._update_more_headers_button()
+
+    def _on_config_changed(self):
+        """Re-apply the colors after a config reload.  The application
+        palette has already been switched (apply_color_scheme); the header
+        labels and the address highlighting need a nudge."""
+        self.headers_widget.update_colors()
+
+    def closeEvent(self, event):
+        Config.unregister_callback(self._on_config_changed)
+        super().closeEvent(event)
 
     def _update_more_headers_button(self):
         is_visible = self.headers_widget.more_headers_visible

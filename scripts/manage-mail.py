@@ -17,12 +17,12 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QMenu, QStyledItemDelegate, QLineEdit, QInputDialog
 )
 from PySide6.QtCore import Qt, QSize, QEvent, QTimer, QRect, QPoint, QMimeData, QByteArray, QDataStream, QIODevice
-from PySide6.QtGui import QMouseEvent, QFontMetrics, QAction, QDrag, QColor
+from PySide6.QtGui import QMouseEvent, QFontMetrics, QAction, QDrag
 import logging
 
 from config import config, Config
 from query import QueryParser
-from common import display_error, create_draft, create_new_mail_menu, launch_drafts_manager, get_run_method, show_window, run_gui_app, edit_drafts_menu, edit_config_action, setup_logging
+from common import display_error, create_draft, create_new_mail_menu, launch_drafts_manager, get_run_method, show_window, run_gui_app, edit_drafts_menu, edit_config_action, setup_logging, dimmed_text_color
 
 # Set up logging: stderr, but only when started from a terminal (setup_logging)
 setup_logging()
@@ -109,7 +109,7 @@ class DragHandleDelegate(QStyledItemDelegate):
             x = rect.x() + (rect.width() - handle_width) // 2
             y = rect.y() + (rect.height() - handle_height) // 2
             
-            painter.setPen(QColor("gray"))
+            painter.setPen(dimmed_text_color())
             # Drawing a simple 3-bar handle
             for i in range(3):
                 offset = i * 4
@@ -230,7 +230,16 @@ class QueryEditor(QMainWindow):
         # Install event filter to track mouse position
         self.query_table.viewport().installEventFilter(self)
         
-        # Remove the blue selection highlight with stylesheet
+        self._apply_table_style()
+
+        main_layout.addWidget(self.query_table)
+
+    def _apply_table_style(self):
+        """Replace the selection highlight by a subtle border.
+
+        Colors come from the palette; a style sheet's palette() references are
+        resolved when it is set, so _on_config_changed calls this again.
+        """
         self.query_table.setStyleSheet("""
             QTableWidget {
                 selection-background-color: transparent;
@@ -238,16 +247,14 @@ class QueryEditor(QMainWindow):
             }
             QTableWidget::item:selected {
                 background-color: transparent;
-                color: black; /* Keep text color normal */
-                border: 1px solid #888; /* Subtle border to show selection */
+                color: palette(text); /* Keep text color normal */
+                border: 1px solid palette(mid); /* Subtle border to show selection */
             }
             QTableWidget::item:focus {
                 background-color: transparent;
-                border: 1px solid #888;
+                border: 1px solid palette(mid);
             }
         """)
-
-        main_layout.addWidget(self.query_table)
 
     def dragEnterEvent(self, event):
         """Accept drag enter events."""
@@ -693,6 +700,7 @@ class QueryEditor(QMainWindow):
         self.edit_drafts_button.setFont(config.get_interface_font())
         self.edit_config_button.setFont(config.get_interface_font())
         self.quit_button.setFont(config.get_interface_font())
+        self._apply_table_style()
         self.query_table.setFont(config.get_text_font())
         # Update font on existing items and set uniform row heights
         text_font = config.get_text_font()

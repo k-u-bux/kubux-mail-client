@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (  # noqa: E402  (after the stream silencing)
     QCheckBox, QAbstractItemView, QMenu, QToolTip, QInputDialog,
 )
 from PySide6.QtCore import Qt, QSize, QPoint, QObject, QTimer, QMetaObject, QMimeData
-from PySide6.QtGui import QFont, QKeySequence, QAction, QDrag
+from PySide6.QtGui import QFont, QKeySequence, QAction, QDrag, QPalette
 import logging
 import sys
 from pathlib import Path
@@ -55,7 +55,7 @@ import shutil
 import tempfile
 import email
 from email import policy
-from config import config
+from config import config, PALETTE_ROLES, DISABLED_TEXT_KEY
 import re
 import html2text
 from bs4 import BeautifulSoup, Comment
@@ -135,6 +135,64 @@ def setup_tooltip_font():
     app = QApplication.instance()
     if app:
         app.setFont(font, "QToolTip")
+
+# --- Color scheme ([colors] in config.toml) ---
+
+# The desktop's palette, captured before the first scheme is applied, so that
+# each application starts again from it: a key removed from the config then
+# falls back to the desktop's color.
+_desktop_palette = None
+
+def _scheme_palette(base, colors):
+    """The desktop palette *base* with the configured palette keys on top."""
+    palette = QPalette(base)
+    groups = (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive)
+    for key, color in colors.items():
+        if key == DISABLED_TEXT_KEY:
+            continue
+        role, also_disabled = PALETTE_ROLES[key]
+        for group in groups + ((QPalette.ColorGroup.Disabled,) if also_disabled else ()):
+            palette.setColor(group, role, color)
+    disabled = colors.get(DISABLED_TEXT_KEY)
+    if disabled is not None:
+        for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text,
+                     QPalette.ColorRole.ButtonText):
+            palette.setColor(QPalette.ColorGroup.Disabled, role, disabled)
+    return palette
+
+def apply_color_scheme():
+    """Make the [colors] palette keys the application palette.
+
+    Called once in run_gui_app and again by Config.reload_config.  With no
+    palette key configured the desktop's palette is left alone, or restored
+    if an earlier scheme had replaced it.  Every window lives in this one
+    QApplication, so the palette reaches all of them, dialogs and menus
+    included; widgets without a palette of their own follow at once.
+    """
+    global _desktop_palette
+    app = QApplication.instance()
+    colors = config.get_palette_colors()
+    if _desktop_palette is None:
+        if not colors:
+            return
+        _desktop_palette = QPalette(app.palette())
+    palette = _scheme_palette(_desktop_palette, colors)
+    app.setPalette(palette)
+    QToolTip.setPalette(palette)
+
+def dimmed_text_color():
+    """Text color for something shown but not in effect: an unattached tag,
+    an unavailable toggle.  The palette's disabled button text."""
+    return QApplication.palette().color(QPalette.ColorGroup.Disabled,
+                                        QPalette.ColorRole.ButtonText)
+
+def css_color(color):
+    """A QColor in style-sheet syntax, alpha included (Qt's rgba takes 0-255)."""
+    return f"rgba({color.red()}, {color.green()}, {color.blue()}, {color.alpha()})"
+
+def dimmed_button_style():
+    """Style sheet for a QPushButton whose text is dimmed (see dimmed_text_color)."""
+    return f"QPushButton {{ color: {css_color(dimmed_text_color())}; }}"
 
 def output_of_cmd(cmd_str: str) -> str:
     """
@@ -571,6 +629,7 @@ def run_gui_app(run_func, *args, preload=()):
     app.installEventFilter(global_drag_filter)
     app.setApplicationName("KubuxMailClient")
     setup_tooltip_font()
+    apply_color_scheme()
     run_func(*args)
     if preload:
         QTimer.singleShot( 0, lambda: _preload_chain( tuple( preload ) ) )
