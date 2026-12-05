@@ -190,9 +190,13 @@ def css_color(color):
     """A QColor in style-sheet syntax, alpha included (Qt's rgba takes 0-255)."""
     return f"rgba({color.red()}, {color.green()}, {color.blue()}, {color.alpha()})"
 
+def button_text_style(color):
+    """Style sheet for a QPushButton with the text color *color*."""
+    return f"QPushButton {{ color: {css_color(color)}; }}"
+
 def dimmed_button_style():
     """Style sheet for a QPushButton whose text is dimmed (see dimmed_text_color)."""
-    return f"QPushButton {{ color: {css_color(dimmed_text_color())}; }}"
+    return button_text_style(dimmed_text_color())
 
 def output_of_cmd(cmd_str: str) -> str:
     """

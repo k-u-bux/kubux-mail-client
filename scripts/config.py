@@ -44,7 +44,8 @@ PALETTE_ROLES = {
     "placeholder_text": (QPalette.ColorRole.PlaceholderText, False),
 }
 # Text of disabled widgets (window text, text and button text of the disabled
-# group); also the dimmed text of unavailable buttons and unattached tags.
+# group); also the dimmed text of unavailable buttons and, unless
+# tag_unset_text is set, of unattached tags.
 DISABLED_TEXT_KEY = "disabled_text"
 
 # Colors for things that have no palette role.
@@ -54,6 +55,8 @@ APP_COLOR_KEYS = {
     "invalid_address",        # text of a malformed address (editor headers)
     "mail_base",              # background of the mail body pane; unset: palette base
     "mail_text",              # text of the mail body pane; unset: palette text
+    "tag_set_text",           # text of an attached tag's button; unset: palette button text
+    "tag_unset_text",         # text of an unattached tag's button; unset: disabled_text
 }
 
 def parse_colors(section):

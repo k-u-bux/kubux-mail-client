@@ -38,7 +38,8 @@ import secrets
 from config import config, Config
 from common import (display_error, html_to_plain_text, get_db_path, get_run_method,
                     show_window, run_gui_app, tag_dialog, decision_dialog,
-                    message_box, ask_text, setup_logging, dimmed_button_style)
+                    message_box, ask_text, setup_logging, dimmed_button_style,
+                    button_text_style)
 from watcher import DirectoryEventHandler
 from header_widget import MailHeaderWidget
 
@@ -853,7 +854,12 @@ class MailViewer(QMainWindow):
         for tag, is_attached in self.tags_state.items():
             tag_button = QPushButton(tag)
             tag_button.setFont(config.get_interface_font())
-            if not is_attached:
+            # Text color by state: [colors] tag_set_text / tag_unset_text,
+            # else normal button text for an attached tag, dimmed for the rest.
+            color = config.get_color("tag_set_text" if is_attached else "tag_unset_text")
+            if color is not None:
+                tag_button.setStyleSheet(button_text_style(color))
+            elif not is_attached:
                 tag_button.setStyleSheet(dimmed_button_style())
 
             # Connect the button click to the toggle function
