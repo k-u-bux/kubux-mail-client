@@ -322,6 +322,7 @@ class AddressDelegate(TextSelectableDelegate):
 class MailHeaderWidget(QWidget):
     def __init__(self, parent, config, message):
         super().__init__(parent)
+        self.config = config  # update_fonts needs it after construction
         main_layout = QVBoxLayout(self)
 
         self.table_widget = MailHeaderTableWidget(self)
@@ -403,10 +404,18 @@ class MailHeaderWidget(QWidget):
                 row_idx = row_idx + 1
     
     def update_fonts(self):
-        """Recreate delegates and repaint after config changes."""
-        self.label_delegate = LabelDelegate(self.table_widget, config)
+        """Recreate delegates and repaint after config changes.
+
+        The delegates hold what the user has selected: right-clicked
+        addresses and selected text (character ranges, which a font change
+        does not move).  Both carry over to the new delegates."""
+        old_label, old_address = self.label_delegate, self.address_delegate
+        self.label_delegate = LabelDelegate(self.table_widget, self.config)
+        self.label_delegate.text_selection = old_label.text_selection
         self.table_widget.setItemDelegateForColumn(0, self.label_delegate)
-        self.address_delegate = AddressDelegate(self.table_widget, config)
+        self.address_delegate = AddressDelegate(self.table_widget, self.config)
+        self.address_delegate.text_selection = old_address.text_selection
+        self.address_delegate.selected_addresses = old_address.selected_addresses
         self.table_widget.setItemDelegateForColumn(1, self.address_delegate)
         self.table_widget.viewport().update()
 
