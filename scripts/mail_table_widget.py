@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt, QTimer, QEvent
 from PySide6.QtGui import QColor, QFontMetrics, QPalette
 
 from config import config
+from common import apply_row_height
 
 
 class ClipTextDelegate(QStyledItemDelegate):
@@ -135,6 +136,7 @@ class MailTableWidget(QTableWidget):
         
         # Hide vertical header
         self.verticalHeader().setVisible(False)
+        apply_row_height(self)
         
         # Selection behavior
         self.setSelectionMode(QAbstractItemView.MultiSelection)
@@ -302,10 +304,7 @@ class MailTableWidget(QTableWidget):
         self.horizontalHeader().setFont(config.get_text_font())
         self.horizontalHeader().setHighlightSections(False)
         self._fix_column_widths(self._width_ratio)
-        fm = QFontMetrics(config.get_text_font())
-        row_height = fm.height() + 4
-        for row in range(self.rowCount()):
-            self.setRowHeight(row, row_height)
+        apply_row_height(self)
 
     def clear_and_reset_hover(self):
         """Clear the table and reset hover state."""

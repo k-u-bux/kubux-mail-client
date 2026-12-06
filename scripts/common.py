@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (  # noqa: E402  (after the stream silencing)
     QCheckBox, QAbstractItemView, QMenu, QToolTip, QInputDialog,
 )
 from PySide6.QtCore import Qt, QSize, QPoint, QObject, QTimer, QMetaObject, QMimeData
-from PySide6.QtGui import QFont, QKeySequence, QAction, QDrag, QPalette
+from PySide6.QtGui import QFont, QKeySequence, QAction, QDrag, QPalette, QFontMetrics
 import logging
 import sys
 from pathlib import Path
@@ -179,6 +179,20 @@ def apply_color_scheme():
     palette = _scheme_palette(_desktop_palette, colors)
     app.setPalette(palette)
     QToolTip.setPalette(palette)
+
+def apply_row_height(table):
+    """Give every row of *table* the height text font + 2 * vertical_padding.
+
+    The height becomes the vertical header's default, so rows added later
+    get it too, and the minimum is lowered to it so Qt does not round small
+    heights up.  The minimum is set first: Qt clamps the default to it.
+    Called at setup and again on config changes."""
+    height = QFontMetrics(config.get_text_font()).height() + 2 * config.get_vertical_padding()
+    header = table.verticalHeader()
+    header.setMinimumSectionSize(height)
+    header.setDefaultSectionSize(height)
+    for row in range(table.rowCount()):
+        table.setRowHeight(row, height)
 
 def dimmed_text_color():
     """Text color for something shown but not in effect: an unattached tag,

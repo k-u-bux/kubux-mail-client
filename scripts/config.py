@@ -182,6 +182,7 @@ class Config:
                 "attachment_font": "monospace",
                 "attachment_font_size": 12,
                 "padding": 6,
+                "vertical_padding": 4,
                 "buffer": 8
             },
             "searches": {
@@ -273,6 +274,10 @@ class Config:
 
     def get_padding(self):
         return self.data["visual"].get("padding", 6)
+
+    def get_vertical_padding(self):
+        """Space above and below the text in table rows, in pixels."""
+        return self.data["visual"].get("vertical_padding", 4)
 
     def get_buffer(self):
         return self.data["visual"].get("buffer", 8)

@@ -17,12 +17,12 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QMenu, QStyledItemDelegate, QLineEdit, QInputDialog
 )
 from PySide6.QtCore import Qt, QSize, QEvent, QTimer, QRect, QPoint, QMimeData, QByteArray, QDataStream, QIODevice
-from PySide6.QtGui import QMouseEvent, QFontMetrics, QAction, QDrag
+from PySide6.QtGui import QMouseEvent, QAction, QDrag
 import logging
 
 from config import config, Config
 from query import QueryParser
-from common import display_error, create_draft, create_new_mail_menu, launch_drafts_manager, get_run_method, show_window, run_gui_app, edit_drafts_menu, edit_config_action, setup_logging, dimmed_text_color
+from common import display_error, create_draft, create_new_mail_menu, launch_drafts_manager, get_run_method, show_window, run_gui_app, edit_drafts_menu, edit_config_action, setup_logging, dimmed_text_color, apply_row_height
 
 # Set up logging: stderr, but only when started from a terminal (setup_logging)
 setup_logging()
@@ -201,6 +201,7 @@ class QueryEditor(QMainWindow):
         self.query_table.horizontalHeader().setVisible(False)
         self.query_table.verticalHeader().setVisible(False)
         self.query_table.setFont(config.get_text_font())
+        apply_row_height(self.query_table)
         
         # Configure editing triggers
         self.query_table.setEditTriggers(
@@ -704,14 +705,12 @@ class QueryEditor(QMainWindow):
         self.query_table.setFont(config.get_text_font())
         # Update font on existing items and set uniform row heights
         text_font = config.get_text_font()
-        fm = QFontMetrics(text_font)
-        row_height = fm.height() + 4
         for row in range(self.query_table.rowCount()):
             for col in range(2):
                 item = self.query_table.item(row, col)
                 if item:
                     item.setFont(text_font)
-            self.query_table.setRowHeight(row, row_height)
+        apply_row_height(self.query_table)
         # Recreate delegate to pick up new font
         old_text = self.text_delegate
         old_drag = self.drag_handle_delegate
