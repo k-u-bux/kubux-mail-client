@@ -127,10 +127,10 @@ class MailEditor(QMainWindow):
         top_bar_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(top_bar)
 
-        self.add_attachment_button = QPushButton("Attachments")
-        self.add_attachment_button.setFont(config.get_interface_font())
-        self.add_attachment_button.clicked.connect(self.add_attachment)
-        top_bar_layout.addWidget(self.add_attachment_button)
+        self.add_attachments_button = QPushButton("Attachments")
+        self.add_attachments_button.setFont(config.get_interface_font())
+        self.add_attachments_button.clicked.connect(self.add_attachments)
+        top_bar_layout.addWidget(self.add_attachments_button)
         
         self.more_headers_button = QPushButton("More Headers")
         self.more_headers_button.setFont(config.get_interface_font())
@@ -340,7 +340,7 @@ class MailEditor(QMainWindow):
         for url in event.mimeData().urls():
             file_path = url.toLocalFile()
             if os.path.isfile(file_path):
-                self.add_attachment(file_path)
+                self.add_one_attachment(file_path)
         event.acceptProposedAction()
 
     def show_attachment_context_menu(self, pos):
@@ -364,23 +364,13 @@ class MailEditor(QMainWindow):
             menu.addAction(open_action)
             menu.exec(self.attachments_list.mapToGlobal(pos))
 
-
-    def add_attachment(self, file_path=None):
-        if not file_path:
-            # The desktop's native chooser owns its font; a Qt font setting does
-            # not reach it.
-            file_path, _ = QFileDialog.getOpenFileName(self, "Add Attachment")
-            if not file_path:
-                return
-
+    def add_one_attachment(self, file_path):
         file_path = Path(file_path)
         try:
             mimetype, _ = mimetypes.guess_type(file_path)
             if mimetype is None:
                 mimetype = 'application/octet-stream'
-            
             maintype, subtype = mimetype.split('/')
-                
             with open(file_path, 'rb') as f:
                 part = email.message.EmailMessage()
                 part.set_content(f.read(), maintype=maintype, subtype=subtype)
@@ -390,6 +380,18 @@ class MailEditor(QMainWindow):
         except Exception as e:
             display_error(self, "Failed to Add Attachment", f"Failed to add attachment:\n{e}")
 
+    def add_attachments(self):
+        # The desktop's native chooser owns its font; a Qt font setting does
+        # not reach it.
+        dialog = QFileDialog(self, "Add Attachments")
+        dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
+        dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
+        dialog.setFont(config.get_interface_font())
+        if dialog.exec():
+            file_paths = dialog.selectedFiles()
+            for file_path in file_paths:
+                self.add_one_attachment( file_path )
+    
     def remove_attachment_selected(self):
         for item in self.attachments_list.selectedItems():
             self.remove_attachment(item)
