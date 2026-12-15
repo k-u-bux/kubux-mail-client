@@ -41,10 +41,11 @@ from PySide6.QtWidgets import (  # noqa: E402  (after the stream silencing)
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
     QMessageBox, QDialog, QDialogButtonBox, QLabel, QTextEdit,
-    QCheckBox, QAbstractItemView, QMenu, QToolTip, QInputDialog,
+    QCheckBox, QAbstractItemView, QMenu, QToolTip, QInputDialog, QStyle,
 )
-from PySide6.QtCore import Qt, QSize, QPoint, QObject, QTimer, QMetaObject, QMimeData
-from PySide6.QtGui import QFont, QKeySequence, QAction, QDrag, QPalette, QFontMetrics
+from PySide6.QtCore import Qt, QSize, QPoint, QObject, QTimer, QMetaObject, QMimeData, QFileInfo
+from PySide6.QtGui import (QFont, QKeySequence, QAction, QDrag, QPalette, QFontMetrics,
+                           QAbstractFileIconProvider)
 import logging
 import sys
 from pathlib import Path
@@ -179,6 +180,43 @@ def apply_color_scheme():
     palette = _scheme_palette(_desktop_palette, colors)
     app.setPalette(palette)
     QToolTip.setPalette(palette)
+
+class PlainFileIconProvider(QAbstractFileIconProvider):
+    """File-dialog icons that only tell folders from files.
+
+    Qt's default provider looks up a file-type icon for every entry in the
+    icon theme.  With a theme that has few of them (hicolor), nearly every
+    lookup misses after searching all theme folders, which made the first
+    file dialog of a session take over ten seconds to appear.  These icons
+    come from the widget style and need no lookup per file."""
+
+    def __init__(self):
+        super().__init__()
+        style = QApplication.style()
+        S = QStyle.StandardPixmap
+        T = QAbstractFileIconProvider.IconType
+        self._folder = style.standardIcon(S.SP_DirIcon)
+        self._file = style.standardIcon(S.SP_FileIcon)
+        self._by_type = {
+            T.Computer: style.standardIcon(S.SP_ComputerIcon),
+            T.Desktop:  style.standardIcon(S.SP_DesktopIcon),
+            T.Trashcan: style.standardIcon(S.SP_TrashIcon),
+            T.Network:  style.standardIcon(S.SP_DriveNetIcon),
+            T.Drive:    style.standardIcon(S.SP_DriveHDIcon),
+            T.Folder:   self._folder,
+            T.File:     self._file,
+        }
+
+    def icon(self, arg):
+        if isinstance(arg, QFileInfo):
+            return self._folder if arg.isDir() else self._file
+        return self._by_type[arg]
+
+def use_plain_file_icons(dialog):
+    """Give a QFileDialog the PlainFileIconProvider.  The dialog does not
+    take ownership of its provider, so the dialog keeps a reference."""
+    dialog._plain_icons = PlainFileIconProvider()
+    dialog.setIconProvider(dialog._plain_icons)
 
 def apply_row_height(table):
     """Give every row of *table* the height text font + 2 * vertical_padding.

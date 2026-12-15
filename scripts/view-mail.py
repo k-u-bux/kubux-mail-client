@@ -39,7 +39,7 @@ from config import config, Config
 from common import (display_error, html_to_plain_text, get_db_path, get_run_method,
                     show_window, run_gui_app, tag_dialog, decision_dialog,
                     message_box, ask_text, setup_logging, dimmed_button_style,
-                    button_text_style)
+                    button_text_style, use_plain_file_icons)
 from watcher import DirectoryEventHandler
 from header_widget import MailHeaderWidget
 
@@ -1293,9 +1293,14 @@ class MailViewer(QMainWindow):
             filename = attachment_part['filename']
 
             # The desktop's native chooser owns its font; a Qt font setting
-            # does not reach it.
-            save_path, _ = QFileDialog.getSaveFileName(self, "Save Attachment", filename)
-        
+            # does not reach it.  An explicit dialog rather than
+            # getSaveFileName, because only a dialog object takes an icon
+            # provider (used when Qt falls back to its built-in dialog).
+            dialog = QFileDialog(self, "Save Attachment", filename)
+            dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+            use_plain_file_icons(dialog)
+            save_path = dialog.selectedFiles()[0] if dialog.exec() else ""
+
             if save_path:
                 payload_bytes = self.get_attachment_payload( attachment_part )
                 with open(save_path, 'wb') as f:
