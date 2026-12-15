@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (  # noqa: E402  (after the stream silencing)
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
     QMessageBox, QDialog, QDialogButtonBox, QLabel, QTextEdit,
-    QCheckBox, QAbstractItemView, QMenu, QToolTip, QInputDialog,
+    QCheckBox, QAbstractItemView, QMenu, QToolTip, QInputDialog, QTreeView,
 )
 from PySide6.QtCore import Qt, QSize, QPoint, QObject, QTimer, QMetaObject, QMimeData
 from PySide6.QtGui import QFont, QKeySequence, QAction, QDrag, QPalette, QFontMetrics, QIcon
@@ -179,6 +179,15 @@ def apply_color_scheme():
     palette = _scheme_palette(_desktop_palette, colors)
     app.setPalette(palette)
     QToolTip.setPalette(palette)
+
+def stretch_file_dialog_columns(dialog):
+    """Let the Name column of a built-in QFileDialog's detail view fill the
+    width the other columns leave.  Qt gives these columns fixed widths and
+    stretches none of them, so a larger dialog just gets empty space."""
+    header = dialog.findChild(QTreeView, "treeView").header()
+    header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+    for column in range(1, header.count()):
+        header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
 
 def apply_row_height(table):
     """Give every row of *table* the height text font + 2 * vertical_padding.

@@ -32,7 +32,7 @@ import re
 from email.header import Header
 
 from config import config, Config
-from common import display_error, show_window, run_gui_app, setup_logging
+from common import display_error, show_window, run_gui_app, setup_logging, stretch_file_dialog_columns
 from header_widget_editable import MailHeaderEditableWidget
 
 # Set up logging: stderr, but only when started from a terminal (setup_logging)
@@ -387,6 +387,8 @@ class MailEditor(QMainWindow):
         dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
         dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
         dialog.setFont(config.get_interface_font())
+        dialog.resize(QSize(1024, 768))
+        stretch_file_dialog_columns(dialog)
         if dialog.exec():
             file_paths = dialog.selectedFiles()
             for file_path in file_paths:
