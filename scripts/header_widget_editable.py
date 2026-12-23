@@ -115,7 +115,6 @@ class AddressAwareTextEdit(QTextEdit):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setFrameStyle(QFrame.NoFrame)
-        self.setTabChangesFocus(True)  # Tab moves to next field
         
         # Set read-only state if requested
         self.setReadOnly(read_only)
@@ -359,10 +358,17 @@ class AddressAwareTextEdit(QTextEdit):
         self.setMinimumHeight(doc_height)
         self.setMaximumHeight(doc_height)
 
+    def focusNextPrevChild(self, next):
+        """Tab and Shift+Tab do not leave an editable field; the editor's
+        next_field / previous_field bindings do that."""
+        if self.isReadOnly():
+            return super().focusNextPrevChild(next)
+        return False
+
     def keyPressEvent(self, event):
         """Override keyPressEvent to handle special keys."""
-        # If Tab key pressed and completer is visible, use it for completion
-        if hasattr(self, 'completer') and event.key() == Qt.Key_Tab and self.completer_active:
+        # If Tab or Enter is pressed and completer is visible, use it for completion
+        if hasattr(self, 'completer') and event.key() in (Qt.Key_Tab, Qt.Key_Return, Qt.Key_Enter) and self.completer_active:
             if self.completer.popup().isVisible():
                 # Get the currently highlighted item
                 current_index = self.completer.popup().currentIndex()
@@ -377,6 +383,11 @@ class AddressAwareTextEdit(QTextEdit):
                 event.accept()
                 return
                 
+        # Tab only accepts a completion (above); it types no tab character
+        if event.key() in (Qt.Key_Tab, Qt.Key_Backtab) and not self.isReadOnly():
+            event.accept()
+            return
+
         # Handle keyboard shortcuts for selecting completions
         if hasattr(self, 'completer') and event.modifiers() == Qt.AltModifier and Qt.Key_1 <= event.key() <= Qt.Key_9:
             # This is handled in the event filter

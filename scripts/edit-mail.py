@@ -61,6 +61,14 @@ def send_failure_reason(stderr: str) -> str:
         text += f"\nMessage moved to: {moved}"
     return text
 
+class BodyEdit(QPlainTextEdit):
+    """The mail body.  Shift+Tab does nothing here; by default Qt would move
+    to a header field (see the next_field / previous_field bindings)."""
+    def event(self, event):
+        if event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Backtab:
+            return True
+        return super().event(event)
+
 # --- Mail Editor Main Class ---
 
 class MailEditor(QMainWindow):
@@ -175,7 +183,7 @@ class MailEditor(QMainWindow):
 
         self.splitter.addWidget( self.headers_widget );
 
-        self.body_edit = QPlainTextEdit()
+        self.body_edit = BodyEdit()
         self.body_edit.setContentsMargins(0, 0, 0, 0)
         self.body_edit.setFont(config.text_font)
         self.splitter.addWidget(self.body_edit)
@@ -217,6 +225,8 @@ class MailEditor(QMainWindow):
             "select_all": self.body_edit.selectAll,
             "zoom_in": lambda: self.body_edit.zoomIn(1),
             "zoom_out": lambda: self.body_edit.zoomOut(1),
+            "next_field": lambda: self.cycle_fields(1),
+            "previous_field": lambda: self.cycle_fields(-1),
         }
 
         for name, func in actions.items():
@@ -234,6 +244,24 @@ class MailEditor(QMainWindow):
             discard_action.triggered.connect(self.discard_draft)
             self.addAction(discard_action)
             
+    def cycle_fields(self, step):
+        """Move the cursor to the next (step 1) or previous (step -1) field:
+        the visible header fields from top to bottom, then the body, and
+        around again.  From anywhere else, enter at the first or last one."""
+        popup = QApplication.activePopupWidget()
+        if popup is not None:
+            popup.close()  # an open completion list would keep getting the keys
+        fields = [editor for editor in self.headers_widget.editors.values() if not editor.isHidden()]
+        fields.append(self.body_edit)
+        current = self.focusWidget()
+        if current in fields:
+            target = fields[(fields.index(current) + step) % len(fields)]
+        else:
+            target = fields[0 if step > 0 else -1]
+        target.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        if target is not self.body_edit:
+            self.headers_widget.ensureWidgetVisible(target)
+
     def populate_from_field(self):
         """Populate the From field with available identities."""
         identities = config.get_setting("email_identities", "identities", [])

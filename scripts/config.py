@@ -220,6 +220,8 @@ class Config:
                 "copy": "Ctrl+C",
                 "paste": "Ctrl+V",
                 "select_all": "Ctrl+A",
+                "next_field": "Ctrl+Tab",
+                "previous_field": "Ctrl+Shift+Tab",
                 "delete_character_left": "Backspace",
                 "delete_character_right": "Delete",
                 "delete_word_left": "Ctrl+Backspace",
